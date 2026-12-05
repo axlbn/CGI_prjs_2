@@ -57,7 +57,10 @@ export function reparent(n, newParent) {
 
     if (oldParent !== null) {
         const index = oldParent.children.indexOf(n);
-        oldParent.children.splice(index, 1);
+        if(index !== -1) {
+            oldParent.children.splice(index, 1);
+        }
+       
     }
 
     newParent.children.push(n);

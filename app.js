@@ -1,6 +1,7 @@
 import { loadShadersFromURLS, buildProgramFromSources, setupWebGL } from "./libs/utils.js";
-import { flatten, lookAt, ortho, vec3,mult,vec4 } from "./libs/MV.js";
+import { flatten, lookAt, ortho, vec3,mult,vec4, perspective, translate, rotateX, rotateY, } from "./libs/MV.js";
 import * as STACK from "./libs/stack.js";
+import * as dat from "./libs/dat.gui.module.js"; 
 
 import * as CUBE from "./libs/objects/cube.js";
 import * as SPHERE from "./libs/objects/sphere.js";
@@ -21,8 +22,34 @@ let program;
 const PRIMITIVES = { cube: CUBE, sphere: SPHERE, cylinder: CYLINDER, pyramid: PYRAMID, torus: TORUS };
 
 let scene;
-let zoom = 3;           // half the height of the view, in world units
+const DEFAULT_ZOOM = 3;           // half the height of the view, in world units
 
+
+//Projeção e Vista
+const FOVY = 45;
+const TARGET_Y = 1.0;
+const VIEW_ROT_SPEED = 60;
+const ISO_GAMMA = Math.atan(Math.SQRT1_2) * 180 / Math.PI;
+
+const AXONOMETRIX_PRESETS = [
+    {name: "Isometric", theta: 45, gamma: ISO_GAMMA},
+    {name: "Dimetric", theta: 45, gamma: 20},
+    {name: "Trimetric", theta: 30, gamma: 20}
+]
+
+const DISPLAY_MODES = ["solid", "wireframe", "both"];
+const WIREFRAME_COLOR = [0.05, 0.05, 0.05, 1];
+
+const viewState = {
+    fourViews: false,
+    currentView: 4,
+    perspective: false,
+    zoom: DEFAULT_ZOOM,
+    presetIndex: 0,
+    theta: AXONOMETRIX_PRESETS[0].theta,
+    gamma: AXONOMETRIX_PRESETS[0].gamma,
+    displayMode: DISPLAY_MODES[0],
+}
 
 //steering parameters
 let steer_angle = 0;
@@ -65,9 +92,12 @@ const GRAB_DISTANCE = 0.25;
 const params = {
     samples: 0
 };
+
+let labelElements = {};
+let dividerH, dividerV; 
 // ---------------------------------------------------------------------------
 // Scena: terreno a scacchi e rover costruito con primitive semplici.
-// ---------------------------------------------------------------------------
+// -----------------------------------------a----------------------------------
 
 function setup_gui() {
     const gui = new GUI();
@@ -76,7 +106,113 @@ function setup_gui() {
         .name("Samples")
         .listen();
 
-    counter.domElement.querySelector("input").disabled = true;
+    counter.domElement.style.pointerEvents = "none";
+
+    const viewGui = gui.addFolder("View");
+    viewGui.add(viewState, "fourViews").name("Four views").listen();
+    viewGui.add(viewState, "perspective").name("Perspective").listen();
+    viewGui.add(viewState, "displayMode", DISPLAY_MODES).name("Display").listen();
+    viewGui.add(viewState, "zoom",1 ,60, 0.1).name("zoom").listen();
+    viewGui.add(viewState, "theta", -180, 180, 0.5).name("Theta (.)(.))").listen(); //mudar isso antes de dar commit 
+    viewGui.add(viewState, "gamma", -89, 89, 0.5).name("Gamma (X)").listen();
+
+}
+
+//PASSAR ISSO PRO INDEX.HTML 
+function setup_labels() { //isso não devi fazer no htlm????????
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:10;font-family:monospace;font-size:13px;color:#fff;";
+    document.body.appendChild(overlay);
+
+    const makeLabel = () => {
+        const el = document.createElement("div");
+        el.style.cssText = "position:absolute;padding:4px 8px;background:rgba(0,0,0,0.55);border-radius:4px;white-space:nowrap;";
+        overlay.appendChild(el);
+        return el;
+    }
+
+    for (const id of [1, 2, 3, 4]){
+        labelElements[id] = makeLabel();
+    }
+
+    dividerH = document.createElement("div");
+    dividerH.style.cssText = "position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,0.35);display:none;";
+    overlay.appendChild(dividerH);
+
+    dividerV = document.createElement("div");
+    dividerV.style.cssText = "position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,0.35);display:none;";
+    overlay.appendChild(dividerV);
+}
+
+function axonometric_type(theta, gamma){
+    const R = mult(rotateX(gamma), rotateY(-theta));
+    const fx = Math.hypot(R[0][0], R[1][0]);
+    const fy = Math.hypot(R[0][1], R[1][1]);
+    const fz = Math.hypot(R[0][2], R[1][2]);
+
+    const eps = 0.005;
+    const eqXY = Math.abs(fx - fy) < eps;
+    const eqYZ = Math.abs(fy - fz) < eps;
+    const eqXZ = Math.abs(fx - fz) < eps;
+
+    if(eqXY && eqYZ && eqXZ) return "Isometric";
+    if(eqXY || eqYZ || eqXZ) return "Dimetric";
+    return "Trimetric";
+}
+
+function view_label_text(viewId) {
+    const proj = viewState.perspective ? "Perspective" : "Parallel";
+    switch (viewId){
+        case 1: return `Front - ${proj}`;
+        case 2: return `Left - ${proj}`;
+        case 3: return `Top - ${proj}`;
+        case 4: {
+            const th = viewState.theta.toFixed(1);
+            const ga = viewState.gamma.toFixed(1);
+            if (viewState.perspective){
+                return `4th View - Perspec  tive (θ: ${th}°, γ: ${ga}°)`; //checar a formatação disso
+            }
+            const tipo = axonometric_type(viewState.theta, viewState.gamma);
+            return `Axonometric - ${tipo} (θ: ${th}°, γ: ${ga}°)`;
+        }
+    }
+}
+
+function update_labels() {
+    if (viewState.fourViews){
+        dividerH.style.display = "block";
+        dividerV.style.display = "block";
+
+        const positions = {
+            1: { top: "10px", left: "10px"},
+            2: { top: "10px", left: "calc(50% + 10px)"},
+            3: { top: "calc(50% + 10px)", left: "10px"},
+            4: { top: "calc(50% + 10px)", left: "calc(50% + 10px)"}
+        };
+
+        for(const id of [1,2,3,4]){
+            const el = labelElements[id];
+            el.style.display = "block";
+            el.style.top = positions[id].top;
+            el.style.left = positions[id].left;
+            el.textContent = view_label_text(id);
+        }
+    } else {
+        dividerH.style.display = "none";
+        dividerV.style.display = "none";
+
+        for(const id of [1,2,3,4]){
+            const el = labelElements[id];
+            if(id === viewState.currentView){
+                el.style.display = "block";
+                el.style.top = "10px";
+                el.style.left = "10px";
+                el.textContent = `${view_label_text(id)} [${viewState.displayMode}]`;
+            } else {
+                el.style.display = "none";
+            }
+        }
+    }
 }
 
 function grabRock() {
@@ -351,7 +487,7 @@ function crateArm() {
         ])
     ]);
 }
-export function createRover() {
+export function createRover() { // Maybe we should review the comments and code hygiene
 
     function wheel(id, x, y, z) {
 
@@ -522,20 +658,42 @@ function build_scene() {
 
 const held = new Set();
 
+function reset_view(){
+    viewState.zoom = DEFAULT_ZOOM;
+    viewState.perspective = false;
+    viewState.presetIndex = 0;
+    viewState.theta = AXONOMETRIX_PRESETS[0].theta;
+    viewState.gamma = AXONOMETRIX_PRESETS[0].gamma;
+}
+
 function on_key(key) {
     switch (key) {
-
+        case '0':
+            viewState.fourViews = !viewState.fourViews;
+            break;
         case '1':
         case '2':
         case '3':
         case '4':
-            currentView = Number(key);
+            viewState.currentView = Number(key);
+            viewState.fourViews = false
             break;
-
-        case '0':
-            // In seguito: una vista / quattro viste
+        case '7':
+            viewState.presetIndex = (viewState.presetIndex + 1) % AXONOMETRIX_PRESETS.length;
+            viewState.theta = AXONOMETRIX_PRESETS[viewState.presetIndex].theta;
+            viewState.gamma = AXONOMETRIX_PRESETS[viewState.presetIndex].gamma;
             break;
-        
+        case '9':
+            viewState.perspective = !viewState.perspective;
+            break;
+        case 'r':
+            reset_view();
+            break;
+        case ' ': {
+            const idx = DISPLAY_MODES.lastIndexOf(viewState.displayMode);
+            viewState.displayMode = DISPLAY_MODES[(idx + 1) % DISPLAY_MODES.length];
+            break;
+        }
         case 'x':
             steer_angle=0;
             break;
@@ -547,20 +705,27 @@ function on_key(key) {
             } else {
                 dropRock();
             }
-
-            break;
-        case ' ':
-            // In seguito: wireframe / solid / both
             break;
     }
 }
 
+function wrap_angle(deg) {  //rever
+    let i = ((deg + 180) % 360 + 360) % 360 - 180; 
+    return i;
+}
+
 // dy > 0 when the wheel is scrolled down (towards the user)
 function on_wheel(dy) {
-    zoom = Math.max(1, Math.min(60, zoom * (1 + dy / 1000)));
+    viewState.zoom = Math.max(1, Math.min(60, DEFAULT_ZOOM * (1 + dy / 1000))); //mudar o limite pq o scope ta pequeno demais
 }
 
 function update(dt) {
+    if(held.has("ArrowLeft")) viewState.theta = wrap_angle(viewState.theta - VIEW_ROT_SPEED *dt);
+    if(held.has("ArrowRight")) viewState.theta = wrap_angle(viewState.theta + VIEW_ROT_SPEED *dt);
+    if(held.has("ArrowUp")) viewState.gamma = Math.min(89, viewState.gamma + VIEW_ROT_SPEED *dt);
+    if(held.has("ArrowDown")) viewState.gamma = Math.max(-89, viewState.gamma - VIEW_ROT_SPEED *dt);
+
+
     // Avanzamento e retromarcia nella direzione del rover.
     const rover = find(scene, "rover");
     let speed = 0;
@@ -686,6 +851,51 @@ function update(dt) {
     gripper_right.transform.translation[2] = gripper_opening;
 }
 
+// Vista e Projeção
+
+function camera_distance() {
+    return viewState.zoom / Math.tan((FOVY / 2) * Math.PI / 180);
+}
+
+function view_matrix(viewId) { // rever
+    const pos = find(scene, "rover").transform.translation;
+    const target = vec3(pos[0], pos[1] + TARGET_Y, pos[2]);
+    const d = camera_distance();
+
+    switch(viewId){
+        case 1:
+            return lookAt(vec3(target[0] + d, target[1], target[2]), target, vec3(0,1,0));
+        case 2:
+            return lookAt(vec3(target[0], target[1], target[2] - d), target, vec3(0,1,0));
+        case 3:
+            return lookAt(vec3(target[0], target[1] + d, target[2]), target, vec3(-1,0,0));
+        case 4: {
+            const R = mult(rotateX(viewState.gamma), rotateY(-viewState.theta));
+            return mult(
+                translate([0, 0, -d]), mult(R, translate([-target[0], -target[1], -target[2]]))
+            );
+        }
+    }
+}
+
+function projection_matrix(aspect) {
+    const d = camera_distance();
+
+    if (viewState.perspective) {
+        return perspective(FOVY, aspect, 0.1, Math.max(100, d + 100));
+    }
+
+    return ortho(
+        -aspect * viewState.zoom,
+        aspect * viewState.zoom,
+        -viewState.zoom,
+        viewState.zoom,
+        d - 100,
+        d + 100
+    );
+}
+
+
 // ---------------------------------------------------------------------------
 
 function resize() {
@@ -698,6 +908,9 @@ function setup_input() {
     // do not leave a key held forever
     const key_of = event => event.key.length == 1 ? event.key.toLowerCase() : event.key;
     window.addEventListener("keydown", (event) => {
+        if (event.key === " " || event.key.startsWith("Arrow")){
+            event.preventDefault();
+        }
         if (!event.repeat) on_key(key_of(event));
         held.add(key_of(event));
     });
@@ -724,55 +937,44 @@ function setup(shaders) {
     scene = build_scene();
     console.log("Primitives in the scene: " + count_primitives(scene));
     setup_gui();
+    setup_labels();
     resize();
     window.addEventListener("resize", resize);
     setup_input();
 
     gl.clearColor(0.1, 0.1, 0.12, 1.0);
     gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1.0, 1.0);
 
     window.requestAnimationFrame(animate);
 }
 
 function draw_primitive(primitive, mv) {
     gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_model_view"), false, flatten(mv));
-    gl.uniform4fv(gl.getUniformLocation(program, "u_color"), primitive.colour);
-    PRIMITIVES[primitive.geometry].draw(gl, program, gl.TRIANGLES);
+
+    if (viewState.displayMode === "solid" || viewState.displayMode === "both"){
+        gl.uniform4fv(gl.getUniformLocation(program, "u_color"), primitive.colour);
+        PRIMITIVES[primitive.geometry].draw(gl, program, gl.TRIANGLES);
+    }
+
+    if(viewState.displayMode === "wireframe" || viewState.displayMode === "both"){
+        const wireColor = viewState.displayMode === "both" ? WIREFRAME_COLOR : primitive.colour;
+        gl.uniform4fv(gl.getUniformLocation(program, "u_color"), wireColor);
+        PRIMITIVES[primitive.geometry].draw(gl, program, gl.LINES); 
+    }
+    
+}
+
+function draw_scene(V, P){
+    gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_projection"), false,flatten(P));
+    STACK.loadMatrix(V);
+    draw(scene, draw_primitive);
 }
 
 let last_time;
 
 
-
-// Viste: eye e target sono offset rispetto alla posizione del rover.
-let currentView = 4;
-
-const cameras = {
-    1: {
-        name: "Front",
-        eye: [8, 1.5, 0],
-        target: [0, 1, 0],
-        up: [0, 1, 0]
-    },
-    2: {
-        name: "Left",
-        eye: [0, 1.5, 8],
-        target: [0, 1, 0],
-        up: [0, 1, 0]
-    },
-    3: {
-        name: "Top",
-        eye: [0, 8, 0],
-        target: [0, 0, 0],
-        up: [0, 0, -1]
-    },
-    4: {
-        name: "Axonometric",
-        eye: [5, 4, 5],
-        target: [0, 1, 0],
-        up: [0, 1, 0]
-    }
-};
 //-----------------------
 function animate(time) {
     window.requestAnimationFrame(animate);
@@ -780,41 +982,34 @@ function animate(time) {
     const dt = last_time === undefined ? 0 : (time - last_time) / 1000;
     last_time = time;
     update(dt);
+    update_labels();
 
-    // One view only, over the whole canvas: an axonometric view, as an
-    // example, without distortion whatever the shape of the window
-    gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-
-    const aspect = canvas.width / canvas.height;
-    const camera = cameras[currentView];
-    const position = find(scene, "rover").transform.translation;
-
-    const eye = vec3(
-        position[0] + camera.eye[0],
-        position[1] + camera.eye[1],
-        position[2] + camera.eye[2]
-    );
-    const target = vec3(
-        position[0] + camera.target[0],
-        position[1] + camera.target[1],
-        position[2] + camera.target[2]
-    );
-
-    const V = lookAt(
-        eye,
-        target,
-        vec3(...camera.up)
-    );
-    //------------------------------------------
-    const P = ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, 1, 40);
-
     gl.useProgram(program);
-    gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_projection"), false, flatten(P));
 
-    STACK.loadMatrix(V);
-    draw(scene, draw_primitive);
+    const w = canvas.width;
+    const h = canvas.height;
 
+    let views;
+    if(viewState.fourViews) {
+        const hw = Math.floor(w / 2);
+        const hh = Math.floor(h / 2);
+        views = [   
+            [[0, hh, hw, h -hh], 1],
+            [[hw, hh, w - hw, h - hh], 2],
+            [[0, 0, hw, hh], 3],
+            [[hw, 0, w - hw, hh], 4]
+        ]
+    }  else {
+        views = [[[0, 0, w, h], viewState.currentView]];
+    }
+
+    for (const [viewport, viewId] of views) {
+        gl.viewport(...viewport);
+        const aspect = viewport[2] / viewport[3];
+        draw_scene(view_matrix(viewId), projection_matrix(aspect));
+    }
+       
     gl.useProgram(null);
 }
 
