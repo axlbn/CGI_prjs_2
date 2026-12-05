@@ -1,16 +1,53 @@
 /* The canvas fills the whole browser window, with no margins and no
    scrollbars. Its size in pixels is set from JavaScript (see resize() in
    app.js), which is what WebGL actually draws into. */
-
-html,
-body {
+html, body {
+    margin: 0;
+    padding: 0;
     width: 100%;
     height: 100%;
-    margin: 0;
-    border: 0;
     overflow: hidden;
 }
 
-canvas {
-    display: block;     /* no gap under the canvas, as an inline element would leave */
+#gl-canvas {
+    display: block;
+}
+
+
+#overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    font-family: monospace;
+    font-size: 13px;
+    color: #fff;
+}
+
+.view-label {
+    position: absolute;
+    padding: 4px 8px;
+    background: rgba(0, 0, 0, 0.55);
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+.divider {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.35);
+    display: none;
+}
+
+#divider-h {
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+}
+
+#divider-v {
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
 }

@@ -119,29 +119,12 @@ function setup_gui() {
 }
 
 //PASSAR ISSO PRO INDEX.HTML 
-function setup_labels() { //isso não devi fazer no htlm????????
-    const overlay = document.createElement("div");
-    overlay.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:10;font-family:monospace;font-size:13px;color:#fff;";
-    document.body.appendChild(overlay);
-
-    const makeLabel = () => {
-        const el = document.createElement("div");
-        el.style.cssText = "position:absolute;padding:4px 8px;background:rgba(0,0,0,0.55);border-radius:4px;white-space:nowrap;";
-        overlay.appendChild(el);
-        return el;
+function setup_labels() {
+    for (const id of [1, 2, 3, 4]) {
+        labelElements[id] = document.getElementById(`label-${id}`);
     }
-
-    for (const id of [1, 2, 3, 4]){
-        labelElements[id] = makeLabel();
-    }
-
-    dividerH = document.createElement("div");
-    dividerH.style.cssText = "position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,0.35);display:none;";
-    overlay.appendChild(dividerH);
-
-    dividerV = document.createElement("div");
-    dividerV.style.cssText = "position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,0.35);display:none;";
-    overlay.appendChild(dividerV);
+    dividerH = document.getElementById("divider-h");
+    dividerV = document.getElementById("divider-v");
 }
 
 function axonometric_type(theta, gamma){
