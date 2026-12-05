@@ -1,4 +1,5 @@
 import { node, leaf, find, world, to_local, reparent } from "./scenegraph.js";
+import { MAT } from "./materials.js";
 import { mult, vec4 } from "./libs/MV.js";
 
 //steering parameters
@@ -42,7 +43,7 @@ export const params = {
 
 // Pannello piatto sul retro del rover (il davanti e' lungo +X).
 function createSolarPanel() {
-    return leaf("solar_panel", "cube", [0.08, 0.12, 0.30, 1], {
+    return leaf("solar_panel", "cube", MAT.solar, {
         t: [-0.8, DECK_HEIGHT + 0.025, 0],
         s: [1.3, 0.05, 1.8]
     });
@@ -50,10 +51,10 @@ function createSolarPanel() {
 
 // Scatola aperta: un fondo e quattro pareti, senza coperchio.
 function createSampleBin() {
-    const color = [0.85, 0.55, 0.15, 1];
+    const color = MAT.bin;
 
     return node("bin", { t: [0.5, DECK_HEIGHT, -0.25] }, [
-        leaf("bin_floor", "cube", [0.55, 0.33, 0.08, 1], {
+        leaf("bin_floor", "cube", MAT.bin_floor, {
             t: [0, 0.025, 0], s: [0.7, 0.05, 0.7]
         }),
         leaf("bin_front", "cube", color, {
@@ -73,8 +74,8 @@ function createSampleBin() {
 
 // Asta e testa con due obiettivi rivolti in avanti, lungo +X.
 function createCameraMast() {
-    const metal = [0.75, 0.70, 0.60, 1];
-    const lens = [0.35, 0.45, 0.55, 1];
+    const metal = MAT.metal;
+    const lens = MAT.lens;
 
     return node("mast", { t: [0.9, DECK_HEIGHT, 0.45] }, [
         leaf("mast_base", "cylinder", metal, {
@@ -84,7 +85,7 @@ function createCameraMast() {
             t: [0, 0.7, 0], s: [0.07, 1.4, 0.07]
         }),
         node("camera_head", { t: [0, 1.45, 0] }, [
-            leaf("camera_housing", "cube", [0.12, 0.12, 0.12, 1], {
+            leaf("camera_housing", "cube", MAT.dark_metal, {
                 s: [0.3, 0.22, 0.55]
             }),
             leaf("camera_left_lens", "cylinder", lens, {
@@ -97,8 +98,8 @@ function createCameraMast() {
     ]);
 }
 function crateArm() {
-    const metal = [0.8, 0.72, 0.60, 1];
-    const joint = [0.4, 0.4, 0.4, 1];
+    const metal = MAT.metal;
+    const joint = MAT.dark_metal;
 
     // Attacco sul muso, con due aste sottili e il gomito ripiegato.
     return node("arm", {
@@ -136,7 +137,7 @@ function crateArm() {
                     r: [0, 0, 170]
                 }, [
                     leaf("gripper_base", "cube",
-                        [0.15, 0.15, 0.15, 1], {
+                        MAT.dark_metal, {
                         s: [0.12, 0.08, 0.55]
                     }
                     ),
@@ -170,7 +171,7 @@ export function createRover() {
         const tire = leaf(
             `tire_${id}`,
             "cylinder",
-            [0.5, 0.5, 0.5, 1],
+            MAT.hub,
             {
                 s: [0.4, 0.2, 0.4]
             }
@@ -179,7 +180,7 @@ export function createRover() {
         const external = leaf(
             `external_${id}`,
             "torus",
-            [0.15, 0.15, 0.15, 1],
+            MAT.tyre,
             {
                 s: [0.4, 0.5, 0.4]
             }
@@ -188,7 +189,7 @@ export function createRover() {
         const vertical = leaf(
             `vertical_spoke_${id}`,
             "cube",
-            [0.15, 0.15, 0.15, 1],
+            MAT.dark_metal,
             {
                 t: [0, 0.12, 0],
                 s: [0.05, 0.02, 0.3]
@@ -198,7 +199,7 @@ export function createRover() {
         const horizontal = leaf(
             `horizontal_spoke_${id}`,
             "cube",
-            [0.15, 0.15, 0.15, 1],
+            MAT.dark_metal,
             {
                 t: [0, 0.12, 0],
                 s: [0.3, 0.02, 0.05]
@@ -234,7 +235,7 @@ export function createRover() {
     const body = leaf(
         "body",
         "cube",
-        [0.8, 0.65, 0.50, 1],
+        MAT.body,
         {
             t: [0, BODY_Y, 0],
             s: [BODY_LENGTH, BODY_HEIGHT, BODY_WIDTH]
@@ -245,7 +246,7 @@ export function createRover() {
     const headlight_right = leaf(
         "headlight_right",
         "cylinder",
-        [0.5, 0.5, 0.5, 1],
+        MAT.headlight,
         {
             t: [BODY_LENGTH / 2 + 0.04, 0.95, 0.55],
             r: [0, 0, -90],
@@ -256,7 +257,7 @@ export function createRover() {
     const headlight_left = leaf(
         "headlight_left",
         "cylinder",
-        [0.5, 0.5, 0.5, 1],
+        MAT.headlight,
         {
             t: [BODY_LENGTH / 2 + 0.04, 0.95, -0.55],
             r: [0, 0, -90],
@@ -267,7 +268,7 @@ export function createRover() {
     const wheel_support_right = leaf(
         "wheel_support_right",
         "cube",
-        [0.5, 0.5, 0.5, 1],
+        MAT.metal,
         {
             t: [0, 0.73, 0.72],
             s: [2.3, 0.18, 0.12]
@@ -278,7 +279,7 @@ export function createRover() {
     const wheel_support_left = leaf(
         "wheel_support_left",
         "cube",
-        [0.5, 0.5, 0.5, 1],
+        MAT.metal,
         {
             t: [0, 0.73, -0.72],
             s: [2.3, 0.18, 0.12]

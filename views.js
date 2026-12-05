@@ -35,7 +35,9 @@ const cameras = {
     },
     2: {
         name: "Left",
-        direction: [0, 0, -1],
+        // Proiezione europea: la frontale guarda da +X, la sua sinistra è +Z.
+        // La vista sinistra guarda da lì ed è disegnata a destra della frontale.
+        direction: [0, 0, 1],
         up: [0, 1, 0]
     },
     3: {
