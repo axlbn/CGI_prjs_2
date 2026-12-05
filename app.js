@@ -113,12 +113,12 @@ function setup_gui() {
     viewGui.add(viewState, "perspective").name("Perspective").listen();
     viewGui.add(viewState, "displayMode", DISPLAY_MODES).name("Display").listen();
     viewGui.add(viewState, "zoom",1 ,60, 0.1).name("zoom").listen();
-    viewGui.add(viewState, "theta", -180, 180, 0.5).name("Theta (.)(.))").listen(); //mudar isso antes de dar commit 
+    viewGui.add(viewState, "theta", -180, 180, 0.5).name("Theta (Y)").listen(); //mudar isso para (Y) antes de dar commit 
     viewGui.add(viewState, "gamma", -89, 89, 0.5).name("Gamma (X)").listen();
 
 }
 
-//PASSAR ISSO PRO INDEX.HTML 
+
 function setup_labels() {
     for (const id of [1, 2, 3, 4]) {
         labelElements[id] = document.getElementById(`label-${id}`);
@@ -470,7 +470,7 @@ function crateArm() {
         ])
     ]);
 }
-export function createRover() { // Maybe we should review the comments and code hygiene
+export function createRover() { // Maybe we should the comments and code hygiene
 
     function wheel(id, x, y, z) {
 
