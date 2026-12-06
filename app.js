@@ -38,7 +38,6 @@ const modes = ["wireframe", "solid", "both"];
 // Scena: terreno a scacchi, rocce e rover
 // ---------------------------------------------------------------------------
 
-//Ground constants---------------//
 const WORLD_LENGTH = 40;
 const TILE_SIDE = 2;
 const TILE_THICKNESS = 0.05;
@@ -351,6 +350,7 @@ function animate(time) {
     last_time = time;
 
     ROVER.updateRover(scene,held,dt);
+    VIEWS.updateViews(held, dt);
 
     const position = find(scene, "rover")
         .transform.translation;

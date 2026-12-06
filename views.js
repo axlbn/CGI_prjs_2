@@ -13,8 +13,10 @@ let currentView = 4;
 let fourViews = true;
 let isPerspective = false;
 
+const ISOMETRIC_GAMMA = Math.atan(1 / Math.sqrt(2)) * 180 / Math.PI;
+
 let theta = 45;
-let gamma = Math.atan(1 / Math.sqrt(2)) * 180 / Math.PI;
+let gamma = ISOMETRIC_GAMMA;
 
 const FOV = 45;
 
@@ -22,7 +24,7 @@ let presetIndex = 0;
 
 const labels = {}; //etichette views
 const presets = [
-    { theta: 45, gamma: Math.atan(1 / Math.sqrt(2)) * 180 / Math.PI },
+    { theta: 45, gamma: ISOMETRIC_GAMMA },
     { theta: 45, gamma: 20 },
     { theta: 30, gamma: 20 }
 ];
@@ -35,8 +37,6 @@ const cameras = {
     },
     2: {
         name: "Left",
-        // Proiezione europea: la frontale guarda da +X, la sua sinistra è +Z.
-        // La vista sinistra guarda da lì ed è disegnata a destra della frontale.
         direction: [0, 0, 1],
         up: [0, 1, 0]
     },
@@ -147,21 +147,6 @@ export function onViewKey(key){
             theta = presets[presetIndex].theta;
             gamma = presets[presetIndex].gamma;
             break;
-        case 'ArrowLeft':
-            theta -= 5;
-            break;
-
-        case 'ArrowRight':
-            theta += 5;
-            break;
-        case 'ArrowUp':
-            gamma = Math.min(89, gamma + 5);
-            break;
-
-        case 'ArrowDown':
-            gamma = Math.max(-89, gamma - 5);
-            break;
-
         case 'r':
             zoom = 3;
             theta = 45;
@@ -174,6 +159,17 @@ export function onViewKey(key){
             break
     }
 }
+// Rotazione continua della camera finché le frecce restano premute.
+const ROTATION_SPEED = 90; // gradi al secondo
+
+export function updateViews(held, dt) {
+    const step = ROTATION_SPEED * dt;
+    if (held.has('ArrowLeft'))  theta -= step;
+    if (held.has('ArrowRight')) theta += step;
+    if (held.has('ArrowUp'))    gamma = Math.min(89, gamma + step);
+    if (held.has('ArrowDown'))  gamma = Math.max(-89, gamma - step);
+}
+
  // dy > 0 when the wheel is scrolled down (towards the user)
 export function onWheel(dy) {
     zoom = Math.max(1, Math.min(60, zoom * (1 + dy / 1000)));
